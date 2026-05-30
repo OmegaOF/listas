@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sistema Ordenador de Listas</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 32px; color: #222; background: #f7f7f7; }
+    main { max-width: 960px; margin: 0 auto; }
+    section { background: white; border: 1px solid #ddd; border-radius: 10px; padding: 20px; margin-bottom: 18px; }
+    h1, h2 { margin-top: 0; }
+    label { display: block; margin: 12px 0 6px; font-weight: bold; }
+    input { width: 100%; }
+    button { margin-top: 14px; padding: 10px 16px; border: 0; border-radius: 6px; background: #135cc8; color: white; cursor: pointer; }
+    button:disabled { background: #8fa7ce; cursor: wait; }
+    pre { white-space: pre-wrap; background: #111827; color: #e5e7eb; padding: 14px; border-radius: 8px; }
+    .download { display: inline-block; margin-top: 10px; color: #135cc8; font-weight: bold; }
+    .error { color: #b00020; font-weight: bold; }
+    .hint { color: #555; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Sistema Ordenador de Listas</h1>
+  <p class="hint">Primera versión web: sube archivos Excel desde tu computadora, procesa las listas y descarga los resultados.</p>
+
+  <section>
+    <h2>1. Procesar archivo base</h2>
+    <p class="hint">El archivo debe contener las hojas <strong>Lista1</strong> y <strong>Lista2</strong>.</p>
+    <form id="formListas">
+      <label for="archivoBase">Archivo base (.xlsx)</label>
+      <input id="archivoBase" name="archivo_base" type="file" accept=".xlsx,.xlsm" required />
+      <button type="submit">Procesar listas</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>2. Rellenar formato</h2>
+    <p class="hint">Sube el archivo generado en el paso 1 y el formato que ya tiene IDs en la columna C.</p>
+    <form id="formFormato">
+      <label for="archivoListaOrdenada">Archivo con Lista3_ordenada (.xlsx)</label>
+      <input id="archivoListaOrdenada" name="archivo_lista_ordenada" type="file" accept=".xlsx,.xlsm" required />
+      <label for="archivoFormato">Archivo formato (.xlsx)</label>
+      <input id="archivoFormato" name="archivo_formato" type="file" accept=".xlsx,.xlsm" required />
+      <button type="submit">Rellenar formato</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>3. Proceso completo</h2>
+    <p class="hint">Sube el archivo base y el formato. El sistema ejecuta ambos pasos y entrega el resultado final.</p>
+    <form id="formCompleto">
+      <label for="archivoBaseCompleto">Archivo base (.xlsx)</label>
+      <input id="archivoBaseCompleto" name="archivo_base" type="file" accept=".xlsx,.xlsm" required />
+      <label for="archivoFormatoCompleto">Archivo formato (.xlsx)</label>
+      <input id="archivoFormatoCompleto" name="archivo_formato" type="file" accept=".xlsx,.xlsm" required />
+      <button type="submit">Ejecutar proceso completo</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Resumen</h2>
+    <div id="estado">Todavía no hay resultados.</div>
+    <pre id="resumen"></pre>
+    <div id="descargas"></div>
+  </section>
+</main>
+
+<script>
+  const estado = document.getElementById('estado');
+  const resumen = document.getElementById('resumen');
+  const descargas = document.getElementById('descargas');
+
+  function setLoading(form, loading) {
+    form.querySelectorAll('button').forEach(btn => btn.disabled = loading);
+  }
+
+  function mostrarRespuesta(data) {
+    estado.className = '';
+    estado.textContent = data.mensaje || 'Proceso completado.';
+    resumen.textContent = JSON.stringify(data.resumen || data, null, 2);
+
+    const links = [];
+    if (data.download_url) {
+      links.push(`<a class="download" href="${data.download_url}">Descargar resultado final</a>`);
+    }
+    if (data.download_intermedio_url) {
+      links.push(`<a class="download" href="${data.download_intermedio_url}">Descargar archivo intermedio</a>`);
+    }
+    descargas.innerHTML = links.join('<br>');
+  }
+
+  function mostrarError(error) {
+    estado.className = 'error';
+    estado.textContent = 'Error: ' + error;
+    resumen.textContent = '';
+    descargas.innerHTML = '';
+  }
+
+  async function enviarFormulario(form, endpoint) {
+    setLoading(form, true);
+    estado.className = '';
+    estado.textContent = 'Procesando...';
+    resumen.textContent = '';
+    descargas.innerHTML = '';
+
+    try {
+      const response = await fetch(endpoint, { method: 'POST', body: new FormData(form) });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.detail || 'No se pudo procesar la solicitud.');
+      }
+      mostrarRespuesta(data);
+    } catch (err) {
+      mostrarError(err.message);
+    } finally {
+      setLoading(form, false);
+    }
+  }
+
+  document.getElementById('formListas').addEventListener('submit', (event) => {
+    event.preventDefault();
+    enviarFormulario(event.currentTarget, '/api/procesar-listas');
+  });
+
+  document.getElementById('formFormato').addEventListener('submit', (event) => {
+    event.preventDefault();
+    enviarFormulario(event.currentTarget, '/api/rellenar-formato');
+  });
+
+  document.getElementById('formCompleto').addEventListener('submit', (event) => {
+    event.preventDefault();
+    enviarFormulario(event.currentTarget, '/api/proceso-completo');
+  });
+</script>
+</body>
+</html>
